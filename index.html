@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Car Telemetry</title>
+<style>
+:root{--bg:#07090e;--card:rgba(18,22,33,0.88);--border:rgba(255,255,255,0.08);--cyan:#00e5ff;--amber:#ffb300;--red:#ff2a5f;--green:#00e676;--text:#f8fafc;--muted:#64748b}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 65% 15%,#11192c 0%,var(--bg) 60%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;min-height:100vh}
+.side{width:240px;background:rgba(11,14,22,0.95);border-right:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:12px}
+.brand{font-size:0.75rem;font-weight:800;letter-spacing:2.5px;color:var(--cyan);text-transform:uppercase}
+.rc{display:flex;align-items:center;gap:8px;padding:9px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px;font-size:0.84rem;cursor:pointer}
+input{accent-color:var(--cyan)}
+.btn{padding:10px;background:rgba(255,255,255,0.06);color:var(--text);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:0.8rem;font-weight:600}
+.btn:hover{border-color:var(--cyan)}
+.st{font-size:0.75rem;color:var(--cyan);background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.2);padding:8px 10px;border-radius:8px}
+.main{flex:1;padding:24px 28px;max-width:1020px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+h1{margin:0;font-size:1.65rem;font-weight:800}
+.badge{display:flex;align-items:center;gap:6px;font-size:0.72rem;font-weight:700;color:var(--green);background:rgba(0,230,118,0.1);border:1px solid rgba(0,230,118,0.25);padding:5px 12px;border-radius:20px}
+.dot{width:7px;height:7px;background:var(--green);border-radius:50%}
+.cluster{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+.gcard{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;flex-direction:column;align-items:center}
+.gt{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.3px;font-weight:700;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 18px;margin-bottom:16px}
+.track{width:100%;height:10px;background:#0a0d14;border-radius:5px;overflow:hidden;margin-top:8px;border:1px solid var(--border)}
+.fill{height:100%;width:50%;background:linear-gradient(90deg,var(--red),var(--cyan),var(--green));transition:width 0.1s}
+canvas#chart{width:100%;height:175px;display:block}
+@media(max-width:900px){.cluster{grid-template-columns:1fr}}
+@media(max-width:768px){body{flex-direction:column}.side{width:100%;border-right:none;border-bottom:1px solid var(--border)}.main{padding:16px}}
+</style>
+<link rel="manifest" href="/manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"></head>
+<body>
+<div class="side">
+  <div class="brand">Telemetry OS</div>
+  <label class="rc"><input type="radio" name="src" value="demo" checked> Demo Simulation</label>
+  <label class="rc"><input type="radio" name="src" value="obd"> Live Bluetooth OBD-II</label>
+  <label class="rc"><input type="checkbox" id="run" checked> Stream Active</label>
+  <button class="btn" id="sBtn">Enable Phone G-Sensor</button>
+  <button class="btn" id="zBtn">Calibrate / Zero G</button>
+  <div class="st" id="st">● Demo Simulation Active</div>
+</div>
+<div class="main">
+  <div class="top"><h1>Car Telemetry</h1><div class="badge"><div class="dot"></div>LIVE CLUSTER</div></div>
+  <div class="cluster">
+    <div class="gcard"><div class="gt">Speedometer</div><canvas id="spdG" width="220" height="220"></canvas></div>
+    <div class="gcard"><div class="gt">G-Force Radar</div><canvas id="radG" width="220" height="220"></canvas></div>
+    <div class="gcard"><div class="gt">Tachometer</div><canvas id="rpmG" width="220" height="220"></canvas></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--muted)">
+      <span><b style="color:#fff">LON G:</b> <span id="lon" style="color:var(--cyan)">+0.00 G</span></span>
+      <span><b style="color:#fff">LAT G:</b> <span id="lat" style="color:#fff">0.00 G</span></span>
+      <span><b style="color:#fff">PEAK G:</b> <span id="pk" style="color:var(--amber)">0.00 G</span></span>
+    </div>
+    <div class="track"><div class="fill" id="bar"></div></div>
+  </div>
+  <div class="card"><div class="gt" style="margin-bottom:8px">Speed Telemetry Trace (km/h)</div><canvas id="chart" width="750" height="175"></canvas></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <span class="gt" style="color:#fff">ECU Diagnostics (DTC)</span>
+    <button class="btn" id="dtcBtn">Scan ECU Codes</button>
+  </div>
+  <div class="card" id="dtc" style="color:var(--green);font-size:0.85rem;font-weight:600">✓ System Nominal — 0 Active Fault Codes</div>
+</div>
+<script>
+let run=true,mode="demo",spd=0,rpm=0,lon=0,lat=0,pk=0,rx=0,ry=0,ox=0,oy=0,hist=Array(35).fill(0),trail=[],wChar=null,tick=0;
+document.getElementById("run").onchange=e=>run=e.target.checked;
+document.querySelectorAll("input[name=src]").forEach(r=>r.onchange=async e=>{
+  mode=e.target.value;if(mode==="obd")await connectOBD();else document.getElementById("st").textContent="● Demo Simulation Active";
+});
+document.getElementById("sBtn").onclick=async()=>{
+  if(typeof DeviceMotionEvent!=="undefined"&&DeviceMotionEvent.requestPermission){
+    if(await DeviceMotionEvent.requestPermission()==="granted")window.ondevicemotion=onM;
+  }else window.ondevicemotion=onM;
+  document.getElementById("st").textContent="● Phone G-Sensor Active";
+};
+document.getElementById("zBtn").onclick=()=>{ox=rx;oy=ry;pk=0;trail=[];};
+function onM(e){if(e.accelerationIncludingGravity){rx=(e.accelerationIncludingGravity.x||0)/9.81;ry=(e.accelerationIncludingGravity.y||0)/9.81;}}
+async function connectOBD(){
+  const st=document.getElementById("st");
+  if(!navigator.bluetooth){st.textContent="Use Chrome (Android) or Bluefy (iOS)";return;}
+  try{
+    st.textContent="Scanning OBD-II BLE...";
+    const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:["0000fff0-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb"]});
+    const srv=await dev.gatt.connect();st.textContent="● Connected: "+(dev.name||"OBD-II");
+    const svcs=await srv.getPrimaryServices();const chs=await svcs[0].getCharacteristics();
+    const nChar=chs.find(c=>c.properties.notify);wChar=chs.find(c=>c.properties.write||c.properties.writeWithoutResponse);
+    let buf="";await nChar.startNotifications();
+    nChar.oncharacteristicvaluechanged=e=>{
+      buf+=new TextDecoder().decode(e.target.value);
+      if(buf.includes(">")){
+        const c=buf.replace(/\s+/g,"");
+        const rm=c.match(/410C([0-9A-F]{2})([0-9A-F]{2})/i);if(rm)rpm=((parseInt(rm[1],16)*256)+parseInt(rm[2],16))/4;
+        const sm=c.match(/410D([0-9A-F]{2})/i);if(sm)spd=parseInt(sm[1],16);
+        if(c.includes("43"))document.getElementById("dtc").textContent="ECU: "+c;buf="";
+      }
+    };
+    const enc=new TextEncoder();await wChar.writeValue(enc.encode("ATZ\r"));
+    setTimeout(()=>wChar.writeValue(enc.encode("ATE0\r")),300);setTimeout(()=>wChar.writeValue(enc.encode("ATSP0\r")),600);
+    let t=false;setInterval(()=>{if(run&&mode==="obd"&&wChar){t=!t;wChar.writeValue(enc.encode(t?"010C\r":"010D\r"));}},150);
+  }catch(err){st.textContent="OBD Error: "+err.message;}
+}
+document.getElementById("dtcBtn").onclick=async()=>{
+  const b=document.getElementById("dtc");
+  if(mode==="obd"&&wChar){b.style.color="#ffb300";b.textContent="Scanning ECU...";await wChar.writeValue(new TextEncoder().encode("03\r"));}
+  else{b.style.color="#00e676";b.textContent="✓ ECU Scan Complete — 0 Fault Codes Found";}
+};
+function drawDial(id,val,max,unit,step,red,col){
+  const c=document.getElementById(id),ctx=c.getContext("2d"),cx=110,cy=110,r=88,sA=0.75*Math.PI,eA=2.25*Math.PI,rng=eA-sA;
+  ctx.clearRect(0,0,220,220);
+  ctx.beginPath();ctx.arc(cx,cy,r+10,0,Math.PI*2);ctx.fillStyle="#080b12";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="rgba(255,255,255,0.08)";ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,r,sA,eA);ctx.lineWidth=9;ctx.lineCap="round";ctx.strokeStyle="#1e2433";ctx.stroke();
+  const rA=sA+(red/max)*rng;ctx.beginPath();ctx.arc(cx,cy,r,rA,eA);ctx.lineWidth=9;ctx.lineCap="butt";ctx.strokeStyle="rgba(255,42,95,0.45)";ctx.stroke();
+  const vA=sA+(Math.max(0,Math.min(val,max))/max)*rng,aCol=val>=red?"#ff2a5f":col;
+  ctx.beginPath();ctx.arc(cx,cy,r,sA,vA);ctx.lineWidth=9;ctx.lineCap="round";ctx.strokeStyle=aCol;ctx.shadowColor=aCol;ctx.shadowBlur=12;ctx.stroke();ctx.shadowBlur=0;
+  ctx.font="bold 11px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  for(let v=0;v<=max;v+=step){
+    const a=sA+(v/max)*rng,isR=v>=red;
+    ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*(r-11),cy+Math.sin(a)*(r-11));ctx.lineTo(cx+Math.cos(a)*(r-4),cy+Math.sin(a)*(r-4));ctx.lineWidth=2;ctx.strokeStyle=isR?"#ff2a5f":"#94a3b8";ctx.stroke();
+    ctx.fillStyle=isR?"#ff2a5f":"#cbd5e1";ctx.fillText(max>=1000?v/1000:v,cx+Math.cos(a)*(r-22),cy+Math.sin(a)*(r-22));
+  }
+  ctx.beginPath();ctx.moveTo(cx-Math.cos(vA)*12,cy-Math.sin(vA)*12);ctx.lineTo(cx+Math.cos(vA)*(r-10),cy+Math.sin(vA)*(r-10));ctx.lineWidth=3;ctx.lineCap="round";ctx.strokeStyle="#fff";ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,7,0,Math.PI*2);ctx.fillStyle=aCol;ctx.fill();
+  ctx.fillStyle="#f8fafc";ctx.font="800 22px sans-serif";ctx.fillText(Math.round(val),cx,cy+42);
+  ctx.fillStyle="#64748b";ctx.font="700 10px sans-serif";ctx.fillText(unit,cx,cy+60);
+}
+const rc=document.getElementById("radG"),rctx=rc.getContext("2d"),mid=110;
+function drawRadar(){
+  rctx.clearRect(0,0,220,220);
+  rctx.beginPath();rctx.arc(mid,mid,98,0,Math.PI*2);rctx.fillStyle="#080b12";rctx.fill();rctx.lineWidth=2;rctx.strokeStyle="rgba(255,255,255,0.08)";rctx.stroke();
+  [0.5,1.0].forEach(g=>{
+    rctx.beginPath();rctx.arc(mid,mid,g*85,0,Math.PI*2);rctx.lineWidth=1.5;rctx.strokeStyle="rgba(255,255,255,0.1)";rctx.stroke();
+    rctx.fillStyle="#64748b";rctx.font="bold 10px sans-serif";rctx.fillText(g+"G",mid+4,mid-g*85+11);
+  });
+  rctx.beginPath();rctx.moveTo(mid,15);rctx.lineTo(mid,205);rctx.moveTo(15,mid);rctx.lineTo(205,mid);rctx.strokeStyle="rgba(255,255,255,0.08)";rctx.stroke();
+  const dx=mid+Math.max(-1,Math.min(1,lat))*84,dy=mid-Math.max(-1,Math.min(1,lon))*84;
+  trail.push({x:dx,y:dy});if(trail.length>16)trail.shift();
+  trail.forEach((p,i)=>{rctx.beginPath();rctx.arc(p.x,p.y,3,0,Math.PI*2);rctx.fillStyle="rgba(0,229,255,"+(i/trail.length)*0.35+")";rctx.fill();});
+  rctx.beginPath();rctx.arc(dx,dy,8,0,Math.PI*2);rctx.fillStyle="#00e5ff";rctx.shadowColor="#00e5ff";rctx.shadowBlur=12;rctx.fill();rctx.shadowBlur=0;
+}
+const lc=document.getElementById("chart"),lctx=lc.getContext("2d");
+function drawChart(){
+  const w=lc.width,h=lc.height;lctx.clearRect(0,0,w,h);
+  lctx.strokeStyle="rgba(255,255,255,0.06)";lctx.fillStyle="#64748b";lctx.font="11px sans-serif";
+  [0,50,100,150,200].forEach(v=>{const y=h-20-(v/200)*(h-35);lctx.beginPath();lctx.moveTo(35,y);lctx.lineTo(w-10,y);lctx.stroke();lctx.fillText(v,5,y+4);});
+  const grad=lctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,"rgba(0,229,255,0.28)");grad.addColorStop(1,"rgba(0,229,255,0)");
+  lctx.beginPath();
+  hist.forEach((v,i)=>{const x=35+(i/34)*(w-45),y=h-20-(Math.min(v,200)/200)*(h-35);i===0?lctx.moveTo(x,y):lctx.lineTo(x,y);});
+  lctx.strokeStyle="#00e5ff";lctx.lineWidth=2.5;lctx.stroke();
+  lctx.lineTo(w-10,h-20);lctx.lineTo(35,h-20);lctx.closePath();lctx.fillStyle=grad;lctx.fill();
+}
+setInterval(()=>{
+  if(!run)return;
+  if(mode==="demo"){
+    tick+=0.2;const cyc=tick%16;
+    if(cyc<10){spd=25+cyc*13.5;rpm=2100+(cyc%3.2)*1650;lon=0.34+Math.sin(tick)*0.06;}
+    else{spd=Math.max(25,160-(cyc-10)*22);rpm=1500;lon=-0.52;}
+    lat=Math.sin(tick*0.75)*0.45;
+  }else{lat=rx-ox;lon=ry-oy;}
+  const tot=Math.hypot(lat,lon);if(tot>pk)pk=tot;
+  document.getElementById("lon").textContent=(lon>=0?"+":"")+lon.toFixed(2)+" G";
+  document.getElementById("lat").textContent=lat.toFixed(2)+" G";
+  document.getElementById("pk").textContent=pk.toFixed(2)+" G";
+  document.getElementById("bar").style.width=Math.min(Math.max(50+lon*50,5),95)+"%";
+  hist.push(spd);if(hist.length>35)hist.shift();
+  drawChart();
+},200);
+function loop(){
+  drawDial("spdG",spd,220,"KM/H",20,180,"#00e5ff");
+  drawRadar();
+  drawDial("rpmG",rpm,8000,"X1000 RPM",1000,6500,"#ffb300");
+  requestAnimationFrame(loop);
+}
+loop();drawChart();
+</script>
+</body>
+</html>
