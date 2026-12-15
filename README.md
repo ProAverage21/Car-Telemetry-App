@@ -1,5 +1,7 @@
 # Car Telemetry & OBD-II HUD
 
+🌐 **Live App:** [https://cartelemetryapp.vercel.app](https://cartelemetryapp.vercel.app)
+
 A real-time automotive instrument cluster and sensor telemetry web application built with **Python (FastAPI)**, **HTML5 Canvas**, and **Web Bluetooth**.
 
 ## Key Features
